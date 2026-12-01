@@ -19,7 +19,8 @@ route known URLs to a chosen browser, and ask for the rest.
 When a link is opened, the script checks each browser's `patterns.txt` for a
 substring that appears in the URL. The first match wins, and that browser opens
 the link with no dialog. If nothing matches, a zenity dialog lists every
-configured browser plus "Copy to Clipboard" and "Edit browser configs...".
+configured browser plus "Copy to Clipboard" and "Edit browser configs...". A
+match in a browser's `suggest.txt` pre-selects that browser in the dialog.
 
 Picking "Edit browser configs..." also copies the link to the clipboard, so the
 URL you clicked is not lost while you edit.
@@ -107,6 +108,7 @@ browsers/
   firefox/
     command.txt
     patterns.txt
+    suggest.txt
     default
   chromium/
     command.txt
@@ -139,10 +141,26 @@ the full URL, so `github.com/<org_name>` matches any path under that repo owner.
 Leave the file empty (or drop it) if a browser should only ever be picked
 manually.
 
+### suggest.txt
+
+Same format as `patterns.txt`, but a match doesn't skip the dialog. It opens
+the dialog with this browser already selected, so Enter takes the usual choice
+and you can still pick another one. The dialog shows which pattern matched.
+
+Use it for links that go to one browser most of the time but not always. For
+example, put `docs.google.com` in `browsers/firefox-devedition/suggest.txt` to
+open Google Docs in the work browser by default and still have the option to
+open one in a private browser.
+
+`patterns.txt` wins over `suggest.txt`: if any browser has an exact pattern
+match, that browser opens with no dialog. If several browsers have a matching
+suggestion, the first one in sort order is selected.
+
 ### default
 
 An empty marker file. If it exists, that browser is pre-selected in the dialog.
 Mark only one browser this way. If none are marked, the first one is selected.
+A `suggest.txt` match overrides it.
 
 ### Ordering
 

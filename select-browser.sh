@@ -8,6 +8,8 @@
 #                  is appended as the last argument.
 #   patterns.txt - URL substrings that auto-open with this browser (one per line,
 #                  '#' comments and blank lines ignored).
+#   suggest.txt  - URL substrings that pre-select this browser in the dialog,
+#                  but still show the dialog (same format as patterns.txt).
 #   default      - if this (empty) file exists, the browser is pre-selected.
 # Resolve through any symlink (e.g. /usr/bin/select-browser or ~/.local/bin)
 # so browsers/ is found next to the real script, not next to the symlink.
@@ -96,12 +98,33 @@ for dir in "${BROWSER_DIRS[@]}"; do
   done < <(read_config_lines "$dir/patterns.txt")
 done
 
+# --- Suggested match: first browser with a matching suggest pattern ---
+# It is only pre-selected; the dialog still opens so you can pick another one.
+SUGGESTED_DIR=""
+SUGGESTED_FRAGMENT=""
+for dir in "${BROWSER_DIRS[@]}"; do
+  while IFS= read -r fragment; do
+    if [[ "$LINK" == *"$fragment"* ]]; then
+      SUGGESTED_DIR="$dir"
+      SUGGESTED_FRAGMENT="$fragment"
+      break 2
+    fi
+  done < <(read_config_lines "$dir/suggest.txt")
+done
+
 # --- Build the manual-selection dialog ---
 # Browser rows first (one pre-selected), then the always-present defaults.
+# A suggested match takes priority over the 'default' marker file.
 ZENITY_ARGS=()
 for dir in "${BROWSER_DIRS[@]}"; do
   name="$(display_name "$(basename "$dir")")"
-  if [[ -f "$dir/default" ]]; then
+  if [[ -n "$SUGGESTED_DIR" ]]; then
+    if [[ "$dir" == "$SUGGESTED_DIR" ]]; then
+      ZENITY_ARGS+=("TRUE" "$name")
+    else
+      ZENITY_ARGS+=("FALSE" "$name")
+    fi
+  elif [[ -f "$dir/default" ]]; then
     ZENITY_ARGS+=("TRUE" "$name")
   else
     ZENITY_ARGS+=("FALSE" "$name")
@@ -124,9 +147,14 @@ ZENITY_ARGS+=("FALSE" "Copy to Clipboard" "FALSE" "Edit browser configs…")
 ROW_COUNT=$(( ${#ZENITY_ARGS[@]} / 2 ))
 HEIGHT=$(( ROW_COUNT * 45 + 220 ))
 
+DIALOG_TEXT="URL: ${LINK:0:100}..."
+if [[ -n "$SUGGESTED_DIR" ]]; then
+  DIALOG_TEXT+=$'\n'"Suggested: $(display_name "$(basename "$SUGGESTED_DIR")") (matches \"$SUGGESTED_FRAGMENT\")"
+fi
+
 BROWSER=$(zenity --list \
                  --radiolist \
-                 --text "URL: ${LINK:0:100}..." \
+                 --text "$DIALOG_TEXT" \
                  --column='' \
                  --column='Action' \
                  --width=500 \
